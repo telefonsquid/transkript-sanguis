@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { boundsLabel, convert, decimalsOf, fmtBounds, fmtNum, labBounds, unitOf } from '../analysis';
+	import { boundsLabel, convert, decimalsOf, fmtBounds, fmtNum, unitOf } from '../analysis';
+	import { labBounds } from '../data';
 	import Chart from '../chart/Chart.svelte';
 	import type { Analyte } from '../data/types';
 	import { altNameOf, nameOf, t } from '../i18n';
 	import { fly } from '../motion.svelte';
 	import { filtered, settings } from '../state.svelte';
 	import { bandsFor, chartProps, judge, seriesFor, useLog } from '../view.svelte';
+	import StatusMark from '../ui/StatusMark.svelte';
 
 	interface Props {
 		analyte: Analyte;
@@ -27,8 +29,7 @@
 
 	const delta = $derived.by(() => {
 		if (!last || !prev || last.censor || prev.censor) return undefined;
-		const d = convert(a, last.value, settings.units) - convert(a, prev.value, settings.units);
-		return d;
+		return convert(a, last.value, settings.units) - convert(a, prev.value, settings.units);
 	});
 
 	const unit = $derived(unitOf(a, settings.units));
@@ -54,9 +55,7 @@
 		{#if lastPoint}
 			<div class="shrink-0 text-right">
 				<div class="flex items-baseline justify-end gap-1">
-					{#if status === 'high' || status === 'low'}
-						<span class="text-[10px]" style:color="var(--{status})">{status === 'high' ? '▲' : '▼'}</span>
-					{/if}
+					<StatusMark {status} class="text-[10px]" />
 					{#key lastPoint.text}
 						<span class="text-[17px] leading-none font-semibold tracking-tight text-ink" in:fly={{ y: 8, duration: 280 }}>{lastPoint.text}</span>
 					{/key}

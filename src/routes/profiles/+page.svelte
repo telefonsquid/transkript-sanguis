@@ -34,7 +34,7 @@
 	<header class="flex items-baseline justify-between gap-3">
 		<h1 class="text-2xl font-semibold tracking-tight">{t.nav.profiles}</h1>
 		{#if !adding}
-			<a href="{resolve('/profiles')}?new" class="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-surface hover:opacity-90">+ {t.profile.new}</a>
+			<a href="{resolve('/profiles')}?new" class="btn-primary px-3 py-1.5">+ {t.profile.new}</a>
 		{/if}
 	</header>
 

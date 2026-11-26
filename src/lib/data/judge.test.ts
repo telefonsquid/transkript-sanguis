@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { analyteById } from './catalogue';
-import { basisRef, bestRef, boundsFor, labBounds, position, primaryRef, refsFor, statusOf, type Subject } from './judge';
+import { analyteById, compareSets } from './catalogue';
+import { basisRef, bestRef, boundsFor, labBounds, normalize, position, primaryRef, refsFor, statusOf, type Subject } from './judge';
 import type { Measurement } from './types';
 
 const a = (id: string) => analyteById.get(id)!;
@@ -87,4 +87,31 @@ describe('bounds and status', () => {
 		expect(position(30, { low: 20, kind: 'lab' })).toBe(0.5); // Open top edge sits at twice the lower bound
 		expect(position(30, undefined)).toBeUndefined();
 	});
+});
+
+describe('normalize', () => {
+	test('range puts the limits at 0 and 100', () => {
+		const b = { low: 10, high: 20, kind: 'lab' } as const;
+		expect(normalize([10, 15, 20, 25], 'range', [b, b, b, b])).toEqual([0, 50, 100, 150]);
+	});
+
+	test('range leaves values without limits out', () => {
+		expect(normalize([5, 5], 'range', [undefined, { low: 4, high: 4, kind: 'lab' }])).toEqual([undefined, undefined]);
+	});
+
+	test('index is relative to the first value', () => {
+		expect(normalize([2, 3, 1], 'index', [])).toEqual([100, 150, 50]);
+		expect(normalize([0, 3], 'index', [])).toEqual([undefined, undefined]);
+	});
+
+	test('z scores use the sample deviation', () => {
+		expect(normalize([1, 2, 3], 'z', [])).toEqual([-1, 0, 1]);
+		expect(normalize([4, 4], 'z', [])).toEqual([undefined, undefined]);
+	});
+});
+
+test('compare sets only name catalogue values', () => {
+	for (const therapy of ['none', 'feminizing', 'masculinizing'] as const) {
+		for (const set of compareSets(therapy)) for (const id of set.analytes) expect(analyteById.has(id)).toBe(true);
+	}
 });

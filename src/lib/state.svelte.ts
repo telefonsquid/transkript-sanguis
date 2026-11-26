@@ -1,7 +1,7 @@
 import { SLUG } from './app';
-import { KIND_ORDER, boundsFor, isoDate, statusOf, type Basis, type Bounds, type Kind, type Status, type Units } from './analysis';
+import { isoDate, type Units } from './analysis';
 import type { XMode } from './chart/types';
-import { DAY, groupBy, groupOrder, toTime } from './data';
+import { DAY, groupBy, groupOrder, toTime, KIND_ORDER, boundsFor, statusOf, type Basis, type Bounds, type CompareMode, type Kind, type Status } from './data';
 import type { Analyte, GroupId, Measurement, Phase } from './data/types';
 import { nameOf } from './i18n';
 import { current } from './profiles.svelte';
@@ -45,7 +45,7 @@ const defaults = {
 	compare: [] as string[],
 	/** Colour slot per compared analyte, kept when others are removed */
 	compareSlots: {} as Record<string, number>,
-	compareMode: 'range' as 'range' | 'index' | 'z',
+	compareMode: 'range' as CompareMode,
 	pinned: [] as string[],
 	collapsed: [] as GroupId[]
 };
@@ -92,6 +92,12 @@ export function resetSettings() {
 /** Filters that only make sense for one profile */
 export function resetProfileFilters() {
 	Object.assign(settings, { datePreset: 'all', from: null, to: null, hiddenLabs: [], hiddenPhases: [] });
+}
+
+/** Everything that narrows down which values show, display options stay */
+export function clearFilters() {
+	resetProfileFilters();
+	Object.assign(settings, { selection: null, preset: null, search: '', onlyOut: false, minPoints: 1 });
 }
 
 /** A change after the draw on its start day covers draws from the next day on */
@@ -163,6 +169,11 @@ class Filtered {
 
 	byAnalyte = $derived(groupBy(this.measurements, (m) => m.analyte));
 
+	/** Values of one analyte left after filtering */
+	count(id: string): number {
+		return this.byAnalyte.get(id)?.length ?? 0;
+	}
+
 	/** Every blood draw left after filtering, used for the evenly spaced x axis */
 	drawTimes = $derived([...new Set(this.measurements.map((m) => m.t))].sort((a, b) => a - b));
 
@@ -188,7 +199,7 @@ class Filtered {
 		const list = current.analytes.filter(
 			(a) =>
 				(!sel || sel.has(a.id)) &&
-				(this.byAnalyte.get(a.id)?.length ?? 0) >= settings.minPoints &&
+				this.count(a.id) >= settings.minPoints &&
 				matches(a, settings.search) &&
 				(!settings.onlyOut || this.outOfRange.has(a.id))
 		);
@@ -209,7 +220,7 @@ function sortAnalytes(list: Analyte[], byAnalyte: Map<string, Measurement[]>): A
 	const key: Record<Sort, (a: Analyte, b: Analyte) => number> = {
 		group: (a, b) => groupOrder(a.group) - groupOrder(b.group) || catalogue.get(a.id)! - catalogue.get(b.id)!,
 		name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
-		count: (a, b) => (byAnalyte.get(b.id)?.length ?? 0) - (byAnalyte.get(a.id)?.length ?? 0),
+		count: (a, b) => filtered.count(b.id) - filtered.count(a.id),
 		status: (a, b) => latestStatusRank(byAnalyte.get(a.id)) - latestStatusRank(byAnalyte.get(b.id)),
 		recent: (a, b) => (byAnalyte.get(b.id)?.at(-1)?.t ?? 0) - (byAnalyte.get(a.id)?.at(-1)?.t ?? 0)
 	};
@@ -220,4 +231,16 @@ export const filtered = new Filtered();
 
 export function toggle<T>(list: T[], item: T): T[] {
 	return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+}
+
+const next = <T>(list: readonly T[], value: T): T => list[(list.indexOf(value) + 1) % list.length];
+
+/** Display settings the single key shortcuts step through | false for any other key */
+export function cycleSetting(key: string): boolean {
+	if (key === 'x') settings.xMode = next(['time', 'draws', 'points'], settings.xMode);
+	else if (key === 'l') settings.yScale = next(['log', 'linear', 'auto'], settings.yScale);
+	else if (key === 'u') settings.units = next(['conv', 'si'], settings.units);
+	else if (key === 'h') settings.xLabel = next(['date', 'hrt'], settings.xLabel);
+	else return false;
+	return true;
 }

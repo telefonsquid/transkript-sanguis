@@ -64,7 +64,7 @@
 						<label class="flex items-center gap-1.5 text-xs text-ink-2"><input type="checkbox" bind:checked={p.approx} class="rounded" /> {t.profile.approx}</label>
 						<label class="flex items-center gap-1.5 text-xs text-ink-2"><input type="checkbox" bind:checked={p.afterDraw} class="rounded" /> {t.data.afterDraw}</label>
 						<div class="mt-1 flex items-center gap-2">
-							<button type="button" onclick={() => (editing = null)} class="rounded-md bg-ink px-3 py-1 text-xs font-medium text-surface hover:opacity-90">{t.common.done}</button>
+							<button type="button" onclick={() => (editing = null)} class="btn-primary px-3 py-1 text-xs">{t.common.done}</button>
 							<button type="button" onclick={() => remove(p.id)} class="ml-auto rounded-md px-2 py-1 text-xs text-[var(--critical)] hover:bg-hover">{t.data.deletePhase}</button>
 						</div>
 					</div>

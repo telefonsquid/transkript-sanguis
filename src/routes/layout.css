@@ -207,6 +207,13 @@ body {
 	color: var(--ink-3);
 }
 
+/* Main action of a form or page | smaller uses override padding and text size */
+@layer components {
+	.btn-primary {
+		@apply rounded-md bg-ink px-4 py-2 text-sm font-medium text-surface hover:opacity-90 disabled:opacity-50;
+	}
+}
+
 :focus-visible {
 	outline: 2px solid var(--ref-target);
 	outline-offset: 2px;

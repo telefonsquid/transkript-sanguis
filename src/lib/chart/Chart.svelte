@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { scaleLinear, scaleLog } from 'd3-scale';
 	import { curveLinear, curveMonotoneX, curveStepAfter, line } from 'd3-shape';
-	import { fmtDate, fmtHrt, fmtInputs, fmtLabRef, phaseName, type Units } from '../analysis';
+	import { fmtDate, fmtHrt, fmtInputs, fmtLabRef, phaseName, sexName, type Units } from '../analysis';
 	import { toTime, type ResolvedPhase } from '../data';
 	import type { Therapy } from '../data/types';
 	import { t, tx } from '../i18n';
 	import { fade } from '../motion.svelte';
+	import StatusMark, { statusGlyph } from '../ui/StatusMark.svelte';
 	import { hover } from './hover.svelte';
 	import type { ChartBand, ChartPoint, ChartSeries, XMode } from './types';
 	import { makeX } from './xscale';
@@ -264,8 +265,6 @@
 		return room >= 6 ? name.slice(0, room - 1).trimEnd() + '…' + mark : '';
 	}
 
-	const statusGlyph = (s: string) => (s === 'high' ? '▲' : s === 'low' ? '▼' : '');
-
 	// Markers pop in as the drawing line reaches them
 	const reach = (x: number) => `${Math.round(120 + (700 * (x - plotLeft)) / Math.max(1, plotW))}ms`;
 
@@ -498,9 +497,7 @@
 						{#if series.length > 1}<span class="inline-block h-0.5 w-3 shrink-0 rounded" style:background={s.color}></span>{/if}
 						<span class="num text-sm font-semibold text-ink">{p!.text}</span>
 						<span class="text-ink-3">{s.unit}</span>
-						{#if p!.status === 'high' || p!.status === 'low'}
-							<span class="font-medium" style:color="var(--{p!.status})">{p!.status === 'high' ? '▲' : '▼'} {t.status[p!.status]}</span>
-						{/if}
+						{#if p!.status !== 'in'}<StatusMark status={p!.status} label class="font-medium" />{/if}
 						{#if series.length > 1}<span class="ml-auto truncate pl-2 text-ink-2">{s.name}</span>{/if}
 					</div>
 				{/each}
@@ -509,7 +506,7 @@
 						{#if first.m.labRef}
 							<div>
 								{t.chart.lab} <span class="num text-ink">{fmtLabRef(first.m.labRef)}</span>
-								{#if first.m.rangesFor}<span class="text-ink-3">({t.profile.sexes[first.m.rangesFor]})</span>{/if}
+								{#if first.m.rangesFor}<span class="text-ink-3">({sexName(first.m.rangesFor, therapy)})</span>{/if}
 							</div>
 						{/if}
 						<div>{first.m.lab || t.common.noLab}{#if phase} · {phaseName(phase, therapy)}{/if}</div>

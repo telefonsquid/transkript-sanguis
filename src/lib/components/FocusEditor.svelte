@@ -31,7 +31,7 @@
 	let tried = $state(false);
 
 	// An empty value leaves the draw without this result
-	const errors = $derived(new Map(rows.filter((r) => r.value.trim()).map((r) => [r.key, rowProblem(r, a, [])])));
+	const errors = $derived(new Map(rows.filter((r) => r.value.trim()).map((r) => [r.key, rowProblem(r, [], current.lookup)])));
 	const valid = $derived([...errors.values()].every((e) => !e));
 
 	function units(unit: string): string[] {
@@ -112,7 +112,7 @@
 		</tbody>
 	</table>
 	<div class="flex items-center gap-2 border-t border-line px-3 py-2">
-		<button type="submit" class="rounded-md bg-ink px-3 py-1 text-xs font-medium text-surface hover:opacity-90">{t.common.save}</button>
+		<button type="submit" class="btn-primary px-3 py-1 text-xs">{t.common.save}</button>
 		<button type="button" onclick={ondone} class="rounded-md border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">{t.common.cancel}</button>
 	</div>
 </form>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { boundsLabel, fmtBounds, fmtDate, fmtInputs, fmtLabRef, fmtValue, position, unitOf } from '../analysis';
-	import { groupById, toTime } from '../data';
+	import { boundsLabel, fmtBounds, fmtDate, fmtInputs, fmtLabRef, fmtValue, sexName, unitOf } from '../analysis';
+	import { groupById, toTime, position } from '../data';
 	import type { Measurement } from '../data/types';
 	import { altNameOf, nameOf, t, tx } from '../i18n';
 	import { current, lookup } from '../profiles.svelte';
@@ -46,7 +46,7 @@
 			`${nameOf(a)} · ${fmtDate(m.t)}`,
 			`${fmtValue(a, m, settings.units)} ${unitOf(a, settings.units)}`,
 			b ? `${boundsLabel(b)}: ${fmtBounds(a, b, settings.units)}` : t.matrix.noRef,
-			m.labRef ? `${t.matrix.printed}: ${fmtLabRef(m.labRef)}${m.rangesFor ? ` (${t.profile.sexes[m.rangesFor]})` : ''}` : '',
+			m.labRef ? `${t.matrix.printed}: ${fmtLabRef(m.labRef)}${m.rangesFor ? ` (${sexName(m.rangesFor, current.therapy)})` : ''}` : '',
 			m.derived ? `${t.matrix.computed}: ${tx(m.derived)}` : '',
 			m.inputs?.length ? `${t.chart.from}: ${fmtInputs(m.inputs, settings.units)}` : '',
 			m.suspect ? `${t.matrix.suspect}: ${m.suspect}` : ''

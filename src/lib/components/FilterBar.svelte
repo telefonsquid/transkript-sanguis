@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { BASES, KIND_ORDER, phaseName } from '../analysis';
+	import { phaseName } from '../analysis';
+	import { BASES, KIND_ORDER } from '../data';
 	import { t } from '../i18n';
-	import { glide } from '../motion.svelte';
 	import { current } from '../profiles.svelte';
 	import { applyDatePreset, resetSettings, settings, toggle } from '../state.svelte';
 	import Popover from '../ui/Popover.svelte';
 	import Segmented from '../ui/Segmented.svelte';
-
-	const CHECK = 'rounded border-line-strong bg-surface text-[var(--ref-target)] checked:bg-[var(--ref-target)] indeterminate:bg-[var(--ref-target)]';
 
 	// Axis, reference and display options only matter where charts are drawn
 	const view = $derived(page.route.id === '/analyte/[id]' ? 'focus' : settings.view);
@@ -33,7 +31,6 @@
 			Number(settings.suspect === 'hide')
 	);
 
-
 	function setDate(which: 'from' | 'to', value: string) {
 		settings[which] = value || null;
 		settings.datePreset = 'custom';
@@ -42,23 +39,7 @@
 
 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 	<div class="flex flex-wrap items-center gap-1.5">
-		<span class="label">{t.filters.dates}</span>
-		<div class="relative inline-flex h-7 rounded-md border border-line bg-surface p-0.5" role="radiogroup" aria-label={t.filters.dates} {@attach glide('[aria-checked="true"]')}>
-			<span data-pill class="inset-y-0.5 rounded-[5px] bg-ink"></span>
-			{#each datePresets as p (p.value)}
-				<button
-					type="button"
-					role="radio"
-					aria-checked={settings.datePreset === p.value}
-					title={p.title}
-					onclick={() => applyDatePreset(p.value)}
-					class={[
-						'relative rounded-[5px] px-2 text-xs font-medium whitespace-nowrap transition-colors',
-						settings.datePreset === p.value ? 'text-surface' : 'text-ink-2 hover:bg-hover hover:text-ink'
-					]}>{p.label}</button
-				>
-			{/each}
-		</div>
+		<Segmented label={t.filters.dates} options={datePresets} value={settings.datePreset} onchange={applyDatePreset} />
 		<input
 			type="date"
 			aria-label={t.filters.from}
@@ -127,7 +108,7 @@
 			<div class="space-y-1">
 				{#each KIND_ORDER as kind (kind)}
 					<label class="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs hover:bg-hover">
-						<input type="checkbox" checked={settings.kinds.includes(kind)} onchange={() => (settings.kinds = toggle(settings.kinds, kind))} class={CHECK} />
+						<input type="checkbox" checked={settings.kinds.includes(kind)} onchange={() => (settings.kinds = toggle(settings.kinds, kind))} class="rounded" />
 						<span class="inline-block h-3 w-1 rounded-full" style:background="var(--ref-{kind})"></span>
 						<span class="text-ink">{t.kind[kind]}</span>
 					</label>
@@ -187,11 +168,11 @@
 				{/if}
 				{#if charts}
 					<label class="flex items-center gap-2 text-xs text-ink">
-						<input type="checkbox" bind:checked={settings.showPhases} class={CHECK} />
+						<input type="checkbox" bind:checked={settings.showPhases} class="rounded" />
 						{t.filters.shadePhases}
 					</label>
 					<label class="flex items-center gap-2 text-xs text-ink">
-						<input type="checkbox" bind:checked={settings.showEvents} class={CHECK} />
+						<input type="checkbox" bind:checked={settings.showEvents} class="rounded" />
 						{t.filters.phaseLines}
 					</label>
 				{/if}
@@ -206,7 +187,7 @@
 					<div class="label mb-1">{t.filters.labs}</div>
 					{#each labs as l (l)}
 						<label class="flex items-center gap-2 py-0.5 text-ink">
-							<input type="checkbox" checked={!settings.hiddenLabs.includes(l)} onchange={() => (settings.hiddenLabs = toggle(settings.hiddenLabs, l))} class={CHECK} />
+							<input type="checkbox" checked={!settings.hiddenLabs.includes(l)} onchange={() => (settings.hiddenLabs = toggle(settings.hiddenLabs, l))} class="rounded" />
 							{l || t.common.noLab}
 						</label>
 					{/each}
@@ -217,7 +198,7 @@
 					<div class="label mb-1">{t.filters.phases}</div>
 					{#each phases as p (p.id)}
 						<label class="flex items-center gap-2 py-0.5 text-ink">
-							<input type="checkbox" checked={!settings.hiddenPhases.includes(p.id)} onchange={() => (settings.hiddenPhases = toggle(settings.hiddenPhases, p.id))} class={CHECK} />
+							<input type="checkbox" checked={!settings.hiddenPhases.includes(p.id)} onchange={() => (settings.hiddenPhases = toggle(settings.hiddenPhases, p.id))} class="rounded" />
 							{phaseName(p, current.therapy)}
 						</label>
 					{/each}
@@ -225,7 +206,7 @@
 			{/if}
 			<div class="grid gap-1.5">
 				<label class="flex items-center gap-2 text-ink">
-					<input type="checkbox" bind:checked={settings.derived} class={CHECK} />
+					<input type="checkbox" bind:checked={settings.derived} class="rounded" />
 					{t.filters.derived}
 				</label>
 				<Segmented

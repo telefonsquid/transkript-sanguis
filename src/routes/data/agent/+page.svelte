@@ -52,7 +52,7 @@
 			<h2 class="flex items-center gap-2 text-sm font-semibold"><span class={num}>1</span>{t.agent.step1}</h2>
 			<p class="text-sm text-ink-2">{t.agent.step1Body}</p>
 			<div class="flex flex-wrap gap-2">
-				<button type="button" onclick={copy} class="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-surface hover:opacity-90">{copied ? `✓ ${t.common.copied}` : t.agent.copyPrompt}</button>
+				<button type="button" onclick={copy} class="btn-primary px-3 py-1.5">{copied ? `✓ ${t.common.copied}` : t.agent.copyPrompt}</button>
 				<button type="button" onclick={() => download(`${SLUG}-agent-instructions.md`, agentInstructions(), 'text/markdown')} class="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-hover">{t.agent.downloadPrompt}</button>
 				<button type="button" onclick={() => download(`${SLUG}-import-schema.json`, JSON.stringify(importSchema(), null, 2))} class="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-hover">{t.agent.downloadSchema}</button>
 			</div>

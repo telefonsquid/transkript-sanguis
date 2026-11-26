@@ -7,7 +7,7 @@ import { T } from './analytes/refs';
 import { info } from './info';
 import { sourceById } from './sources';
 import { unitConflicts } from './units';
-import type { Analyte, AnalyteDef, Group, GroupId, Preset } from './types';
+import type { Analyte, AnalyteDef, Group, GroupId, Preset, Therapy } from './types';
 
 const defs: AnalyteDef[] = [...hormones, ...blood, ...chemistry, ...metabolism, ...nutrients];
 
@@ -120,3 +120,16 @@ export const presets: Preset[] = [
 		analytes: sexSpecific
 	}
 ];
+
+export type CompareSetId = 'hormones' | 'red' | 'liver' | 'lipids' | 'kidney';
+
+/** Quick picks of the Compare view, few enough values to read on one axis */
+export function compareSets(therapy: Therapy): { id: CompareSetId; analytes: string[] }[] {
+	return [
+		{ id: 'hormones', analytes: therapy === 'masculinizing' ? ['testosterone', 'free-t-calc', 'shbg', 'estradiol'] : ['estradiol', 'testosterone', 'shbg', 'prolactin'] },
+		{ id: 'red', analytes: ['hemoglobin', 'hematocrit', 'erythrocytes'] },
+		{ id: 'liver', analytes: ['alt', 'ast', 'ggt', 'alp'] },
+		{ id: 'lipids', analytes: ['cholesterol', 'hdl', 'ldl', 'triglycerides'] },
+		{ id: 'kidney', analytes: ['creatinine', 'egfr-f', 'egfr-m', 'cystatin-c'] }
+	];
+}

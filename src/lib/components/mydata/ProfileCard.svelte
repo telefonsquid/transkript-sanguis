@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fmtIso, fmtMonth } from '../../analysis';
+	import { fmtIso, fmtMonth, sexName } from '../../analysis';
 	import { toTime } from '../../data';
 	import type { Profile } from '../../data/types';
 	import { t } from '../../i18n';
@@ -25,7 +25,7 @@
 
 	const facts = $derived<{ label: string; value?: string | number; hint?: string; tint?: string }[]>([
 		...(profile.therapy === 'none' ? [] : [{ label: t.profile.therapy, value: t.profile.therapies[profile.therapy], tint: TINT[profile.therapy] }]),
-		{ label: t.profile.sex, value: profile.sex && t.profile.sexes[profile.sex] },
+		{ label: t.profile.sex, value: profile.sex && sexName(profile.sex, profile.therapy) },
 		{ label: t.profile.born, value: profile.birth && (current.age === undefined ? profile.birth : `${profile.birth} · ${t.profile.age(Math.floor(current.age))}`) },
 		{ label: t.profile.heightShort, value: profile.height && `${profile.height} cm` },
 		...(profile.therapy === 'none' ? [] : [{ label: t.profile.hrtStart, value: current.built.hrtStart && fmtIso(current.built.hrtStart), hint: t.profile.hrtStartWhere }])

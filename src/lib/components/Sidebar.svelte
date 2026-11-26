@@ -7,6 +7,7 @@
 	import { current } from '../profiles.svelte';
 	import { filtered, settings, toggle } from '../state.svelte';
 	import { judge } from '../view.svelte';
+	import StatusMark from '../ui/StatusMark.svelte';
 
 	interface Props {
 		active?: string;
@@ -14,7 +15,6 @@
 
 	let { active }: Props = $props();
 
-	const CHECK = 'rounded border-line-strong bg-surface text-[var(--ref-target)] checked:bg-[var(--ref-target)] indeterminate:bg-[var(--ref-target)]';
 
 	let searchInput: HTMLInputElement | undefined = $state();
 
@@ -124,7 +124,7 @@
 						indeterminate={on > 0 && on < items.length}
 						onchange={() => toggleGroup(g.id)}
 						aria-label={t.sidebar.selectGroup(tx(g.label))}
-						class={CHECK}
+						class="rounded"
 					/>
 					<button type="button" class="flex min-w-0 flex-1 items-baseline gap-1.5 text-left" onclick={() => (settings.collapsed = toggle(settings.collapsed, g.id))} aria-expanded={!collapsed}>
 						<span class="truncate text-xs font-semibold text-ink">{tx(g.label)}</span>
@@ -134,17 +134,15 @@
 				{#if !collapsed}
 					<ul transition:slide>
 						{#each items as a (a.id)}
-							{const n = $derived(filtered.byAnalyte.get(a.id)?.length ?? 0)}
+							{const n = $derived(filtered.count(a.id))}
 							{const s = $derived(latest(a))}
 							{const alt = $derived(altNameOf(a))}
 							<li class={['group flex items-center gap-1.5 rounded py-0.5 pr-1 pl-5', active === a.id ? 'bg-surface-3' : 'hover:bg-hover']}>
-								<input type="checkbox" checked={selected.has(a.id)} onchange={() => toggleOne(a.id)} aria-label={t.sidebar.showOne(nameOf(a))} class="size-3.5 {CHECK}" />
+								<input type="checkbox" checked={selected.has(a.id)} onchange={() => toggleOne(a.id)} aria-label={t.sidebar.showOne(nameOf(a))} class="size-3.5 rounded" />
 								<a href={resolve('/analyte/[id]', { id: a.id })} class={['min-w-0 flex-1 truncate text-xs', n ? 'text-ink' : 'text-ink-3']} title={alt ? `${nameOf(a)} · ${alt}` : nameOf(a)}>
 									{nameOf(a)}{#if a.derived}<span class="text-ink-3"> ◇</span>{/if}
 								</a>
-								{#if s === 'high' || s === 'low'}
-									<span class="text-[10px]" style:color="var(--{s})" title={t.status[s]}>{s === 'high' ? '▲' : '▼'}</span>
-								{/if}
+								<StatusMark status={s} class="text-[10px]" title={s === 'high' || s === 'low' ? t.status[s] : undefined} />
 								<button type="button" onclick={() => setSelection([a.id])} class="hidden text-[10px] text-ink-3 group-focus-within:inline group-hover:inline hover:text-ink" title={t.sidebar.onlyTitle}>{t.sidebar.only}</button>
 								<button
 									type="button"
@@ -165,7 +163,7 @@
 
 	<div class="space-y-1.5 border-t border-line px-3 py-2 text-[11px] text-ink-3">
 		<label class="flex items-center gap-1.5 text-ink-2">
-			<input type="checkbox" bind:checked={settings.showEmpty} class={CHECK} />
+			<input type="checkbox" bind:checked={settings.showEmpty} class="rounded" />
 			{t.sidebar.showEmpty}
 		</label>
 
@@ -173,7 +171,7 @@
 		{#if !active}
 			<div class="space-y-1.5 border-t border-line pt-1.5 text-ink-2">
 				<label class="flex items-center gap-1.5" title={t.sidebar.onlyOutTitle}>
-					<input type="checkbox" bind:checked={settings.onlyOut} class={CHECK} />
+					<input type="checkbox" bind:checked={settings.onlyOut} class="rounded" />
 					{t.sidebar.onlyOut}
 				</label>
 				<label class="flex items-center justify-between gap-1.5">

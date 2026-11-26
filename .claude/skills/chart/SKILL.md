@@ -9,10 +9,10 @@ description: How charts are built in Transkript Sanguis, from measurements to se
 
 Pure helpers never read the stores, one module composes them with the active profile and settings.
 
-- `src/lib/data/judge.ts`: bounds and status of a measurement (see the catalogue skill).
-- `src/lib/analysis.ts`: locale aware formatting and conversion (`convert`, `unitOf`, `fmtValue(a, m, units)`, `fmtBounds`, `fmtLabRef`, `fmtHrt(time, start)`, `phaseName(p, therapy)`, `fmtInputs`, `stats`). Re-exports the judge helpers.
+- `src/lib/data/judge.ts`: bounds and status of a measurement (see the catalogue skill), and `normalize`, the common scales of the Compare view. The Compare quick picks are `compareSets` in `catalogue.ts`. Views import judge helpers from `data`, `analysis.ts` no longer re-exports them.
+- `src/lib/analysis.ts`: locale aware formatting and conversion (`convert`, `unitOf`, `fmtValue(a, m, units)`, `fmtBounds`, `fmtLabRef`, `fmtHrt(time, start)`, `phaseName(p, therapy)`, `fmtInputs`, `stats`).
 - `src/lib/series.ts`: pure chart shaping. `toPoints` turns measurements into points, `refBands` curated references into bands, `labBand` the printed lab ranges into one stepped band.
-- `src/lib/view.svelte.ts`: the composition layer. `judge`, `fmtMeasured`, `phaseLabel`, `hrtLabel`, `seriesFor`, `bandsFor`, `useLog` and `chartProps(series)`, everything a chart takes from the profile and the display settings. Views spread `{...chartProps(series)}` into `<Chart>` and add their own props.
+- `src/lib/view.svelte.ts`: the composition layer. `judge`, `phaseLabel`, `hrtLabel`, `hrtText` (time on HRT or the baseline name), `seriesFor`, `bandsFor`, `useLog` and `chartProps(series)`, everything a chart takes from the profile and the display settings. Views spread `{...chartProps(series)}` into `<Chart>` and add their own props.
 - `src/lib/chart/Chart.svelte`: the one chart component. It never reads the profile. Units, phases, HRT start and therapy come in as props.
 - `src/lib/chart/hover.svelte.ts`: the shared crosshair, so every chart highlights the same blood draw.
 - `src/lib/chart/xscale.ts`: the x axis modes (`time` true to time, `draws` every draw of the profile evenly spaced, `points` only the draws the chart shows) and the months on HRT labels.

@@ -1,11 +1,11 @@
 import { SLUG } from './app';
-import { acceptUnit, analytes, cleanUnit, isIsoDate, parseNum, parseRange, parseValue, suggestUnit } from './data';
-import type { Analyte, Draw, Profile, Sex } from './data/types';
+import { acceptUnit, analytes, cleanUnit, isIsoDate, parseNum, parseRange, parseValue, suggestUnit, type SharedProfile } from './data';
+import type { Analyte, Profile, Sex } from './data/types';
 import { desktop, saveFile } from './desktop';
 import { fileKey, getFile, putFile } from './files';
-import { customKey, rowProblem, type EditRow, type RowProblem } from './rows';
+import { rowProblem, type EditRow, type RowProblem } from './rows';
 
-export const EXPORT_FORMAT = `${SLUG}/export`;
+const EXPORT_FORMAT = `${SLUG}/export`;
 export const DRAWS_FORMAT = `${SLUG}/draws`;
 
 /** Saves a file, false when the desktop save dialog was cancelled */
@@ -33,9 +33,10 @@ export interface ExportedFile {
 
 export interface ExportFile {
 	format: typeof EXPORT_FORMAT;
-	version: 1 | 2;
+	/** Version 3 lets a profile carry only some of its parts */
+	version: 1 | 2 | 3;
 	exported: string;
-	profiles: Profile[];
+	profiles: SharedProfile[];
 	files?: ExportedFile[];
 }
 
@@ -53,13 +54,13 @@ function fromBase64(data: string, type: string): Blob {
 	return new Blob([bytes], { type });
 }
 
-export async function buildExport(profiles: Profile[], withFiles: boolean): Promise<ExportFile> {
-	const out: ExportFile = { format: EXPORT_FORMAT, version: 2, exported: new Date().toISOString(), profiles };
+export async function buildExport(profiles: SharedProfile[], withFiles: boolean): Promise<ExportFile> {
+	const out: ExportFile = { format: EXPORT_FORMAT, version: 3, exported: new Date().toISOString(), profiles };
 	if (!withFiles) return out;
 
 	out.files = [];
 	for (const p of profiles) {
-		for (const r of p.reports.filter((r) => r.file)) {
+		for (const r of (p.reports ?? []).filter((r) => r.file)) {
 			const blob = await getFile(fileKey(p.id, r.id)).catch(() => undefined);
 			if (!blob) continue;
 			out.files.push({ profile: p.id, report: r.id, name: r.file!.name, type: blob.type || r.file!.type, data: toBase64(await blob.arrayBuffer()) });
@@ -68,11 +69,13 @@ export async function buildExport(profiles: Profile[], withFiles: boolean): Prom
 	return out;
 }
 
-/** Puts exported PDFs back, under the profile ids they were imported as */
-export async function restoreFiles(files: ExportedFile[], ids: Record<string, string>) {
-	for (const f of files) {
-		const profile = ids[f.profile];
-		if (profile) await putFile(fileKey(profile, f.report), fromBase64(f.data, f.type));
+/** Report ids of one exported profile whose PDFs the file carries */
+export const carriedFiles = (file: ExportFile, profile: string) => new Set((file.files ?? []).filter((f) => f.profile === profile).map((f) => f.report));
+
+/** Puts the picked PDFs of one exported profile back, under the profile id it was imported into */
+export async function restoreFiles(file: ExportFile, from: string, to: string, reports: Set<string>) {
+	for (const f of file.files ?? []) {
+		if (f.profile === from && reports.has(f.report)) await putFile(fileKey(to, f.report), fromBase64(f.data, f.type));
 	}
 }
 
@@ -168,7 +171,7 @@ function index(): Map<string, string> {
 	return nameIndex;
 }
 
-export function matchName(name: string | null | undefined): string | undefined {
+function matchName(name: string | null | undefined): string | undefined {
 	if (!name) return undefined;
 	return index().get(normName(name));
 }
@@ -181,8 +184,12 @@ export interface PreviewRow extends EditRow {
 	printedUnit: string;
 	/** Unit guessed from the value, waits for the user to confirm it */
 	suggested: boolean;
-	action: 'import' | 'custom' | 'drop';
+	drop?: boolean;
 }
+
+export type RowAction = 'import' | 'custom' | 'drop';
+
+export const actionOf = (row: PreviewRow): RowAction => (row.drop ? 'drop' : row.custom ? 'custom' : 'import');
 
 export interface PreviewDraw {
 	key: string;
@@ -197,11 +204,13 @@ export interface PreviewDraw {
 	mode: 'new' | 'merge' | 'skip';
 }
 
+type Lookup = (id: string) => Analyte | undefined;
+
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v).trim());
 
 /** Picks the accepted spelling of the printed unit, or a guess the user has to confirm */
-export function resolveUnit(row: PreviewRow, lookup: (id: string) => Analyte | undefined) {
-	const a = row.analyte && row.action !== 'custom' ? lookup(row.analyte) : undefined;
+export function resolveUnit(row: PreviewRow, lookup: Lookup) {
+	const a = row.analyte && !row.custom ? lookup(row.analyte) : undefined;
 	if (!a) {
 		[row.unit, row.suggested] = [cleanUnit(row.printedUnit), false];
 		return;
@@ -209,6 +218,14 @@ export function resolveUnit(row: PreviewRow, lookup: (id: string) => Analyte | u
 	const accepted = acceptUnit(a, row.printedUnit);
 	const guess = accepted ?? suggestUnit(a, row.printedUnit, [parseValue(row.value)?.value, parseNum(row.low), parseNum(row.high)]);
 	[row.unit, row.suggested] = [guess ?? '', !accepted && !!guess];
+}
+
+/** A row kept as a value of the user's own is named as printed */
+export function setAction(row: PreviewRow, action: RowAction, lookup: Lookup) {
+	row.drop = action === 'drop';
+	if (action === 'custom') row.custom ??= row.printed || row.analyte || '?';
+	if (action === 'import') row.custom = undefined;
+	resolveUnit(row, lookup);
 }
 
 /** Bounds as numbers win, a range given as text fills them or stays behind as a note */
@@ -220,67 +237,57 @@ function rangeOf(r: AgentResult): Pick<PreviewRow, 'low' | 'high' | 'rangeNote'>
 	return { low: low === undefined ? '' : String(low), high: high === undefined ? '' : String(high), rangeNote: text?.note ?? '' };
 }
 
-export function toPreview(file: DrawsFile, profile: Profile | null, lookup: (id: string) => Analyte | undefined): PreviewDraw[] {
-	return file.draws.map((d, i) => {
-		const date = str(d.date).slice(0, 10);
-		const clash = !!date && (profile?.draws.some((x) => x.date === date) || file.draws.slice(0, i).some((x) => str(x.date).slice(0, 10) === date));
+/** Another draw on the same date, stored or kept earlier in the import */
+export function clashes(d: PreviewDraw, draws: PreviewDraw[], profile: Profile | null): boolean {
+	const before = draws.slice(0, draws.indexOf(d)).filter((x) => x.mode !== 'skip');
+	return !!d.date && (!!profile?.draws.some((x) => x.date === d.date) || before.some((x) => x.date === d.date));
+}
+
+export function toPreview(file: DrawsFile, profile: Profile | null, lookup: Lookup): PreviewDraw[] {
+	const draws = file.draws.map((d, i): PreviewDraw => {
 		const rows = (d.results ?? []).map((r, j): PreviewRow => {
 			const given = str(r.analyte);
 			const id = given && lookup(given) ? given : (matchName(given) ?? matchName(r.printed));
+			const printed = str(r.printed) || (id ? '' : given);
 			const row: PreviewRow = {
 				key: `${i}-${j}`,
-				printed: str(r.printed) || (id ? '' : given),
+				printed,
 				analyte: id ?? null,
+				custom: id ? undefined : printed || '?',
 				value: str(r.value),
 				unit: '',
 				printedUnit: str(r.unit),
 				suggested: false,
 				...rangeOf(r),
 				flag: str(r.flag),
-				note: str(r.note),
-				action: id ? 'import' : 'custom'
+				note: str(r.note)
 			};
 			resolveUnit(row, lookup);
 			return row;
 		});
 		return {
 			key: String(i),
-			date,
+			date: str(d.date).slice(0, 10),
 			time: str(d.time),
 			lab: str(d.lab),
 			rangesFor: d.rangesFor === 'female' || d.rangesFor === 'male' ? d.rangesFor : undefined,
 			fasting: typeof d.fasting === 'boolean' ? d.fasting : undefined,
 			notes: (d.notes ?? []).map(str).filter(Boolean),
 			rows,
-			mode: clash ? 'merge' : 'new'
+			mode: 'new'
 		};
 	});
+	for (const d of draws) if (clashes(d, draws, profile)) d.mode = 'merge';
+	return draws;
 }
 
-/** Name a row kept as a value of the user's own is created under */
-export const customName = (row: PreviewRow) => row.printed || row.analyte || '?';
-
-const sameCustom = (a: PreviewRow, b: PreviewRow) => customKey(customName(a), a.unit) === customKey(customName(b), b.unit);
-
 /** Row checks plus the unit guess that waits for a confirmation */
-export function previewProblem(row: PreviewRow, rows: PreviewRow[], lookup: (id: string) => Analyte | undefined): RowProblem | undefined {
-	if (row.action === 'drop') return undefined;
-	const target = row.action === 'custom' ? 'custom' : row.analyte ? lookup(row.analyte) : undefined;
-	const siblings = rows.filter((r) => r.action === 'import');
-	const twin = row.action === 'custom' && rows.some((r) => r !== row && r.action === 'custom' && sameCustom(r, row));
-	return rowProblem(row, target, siblings) ?? (twin ? 'duplicate' : undefined) ?? (row.suggested ? 'confirm' : undefined);
+export function previewProblem(row: PreviewRow, rows: PreviewRow[], lookup: Lookup, profile: Profile): RowProblem | undefined {
+	if (row.drop) return undefined;
+	const kept = rows.filter((r) => !r.drop);
+	return rowProblem(row, kept, lookup, profile.custom) ?? (row.suggested ? 'confirm' : undefined);
 }
 
 export function drawProblem(d: PreviewDraw): 'date' | undefined {
 	return isIsoDate(d.date) ? undefined : 'date';
-}
-
-export function newDraw(id: string, d: PreviewDraw): Draw {
-	const draw: Draw = { id, date: d.date, results: [] };
-	if (d.time) draw.time = d.time;
-	if (d.lab) draw.lab = d.lab;
-	if (d.rangesFor) draw.rangesFor = d.rangesFor;
-	if (d.fasting !== undefined) draw.fasting = d.fasting;
-	if (d.notes.length) draw.notes = d.notes;
-	return draw;
 }

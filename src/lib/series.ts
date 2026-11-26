@@ -1,4 +1,5 @@
-import { convert, fmtBounds, fmtValue, unitOf, type Status, type Units } from './analysis';
+import { convert, fmtBounds, fmtValue, unitOf, type Units } from './analysis';
+import type { Status } from './data';
 import type { ChartBand, ChartPoint } from './chart/types';
 import type { Analyte, Measurement, Reference } from './data/types';
 import { t, tx } from './i18n';

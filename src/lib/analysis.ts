@@ -1,8 +1,6 @@
 import { BASELINE, MONTH, YEAR, analyteById, printedDecimals, toTime, type Bounds, type ResolvedPhase } from './data';
-import type { Analyte, Input, Measurement, Range, Therapy } from './data/types';
+import type { Analyte, Input, Measurement, Range, Sex, Therapy } from './data/types';
 import { locale, nameOf, t, tx } from './i18n';
-
-export * from './data/judge';
 
 export type Units = 'conv' | 'si';
 
@@ -35,7 +33,7 @@ export function fmtValue(a: Analyte | undefined, m: Measurement, units: Units): 
 	return prefix + fmtNum(convert(a, m.value, units), decimalsOf(a, units));
 }
 
-export function fmtBound(a: Analyte, v: number, units: Units): string {
+function fmtBound(a: Analyte, v: number, units: Units): string {
 	const c = convert(a, v, units);
 	const rounded = +c.toFixed(Math.max(decimalsOf(a, units), Math.abs(c) < 1 ? 2 : 0));
 
@@ -43,20 +41,22 @@ export function fmtBound(a: Analyte, v: number, units: Units): string {
 	return fmtNum(rounded, (String(rounded).split('.')[1] ?? '').length);
 }
 
+/** Limits as "low – high", "< high" or "> low", empty without any */
+function joinBounds(b: { low?: number; high?: number }, f: (v: number) => string): string {
+	if (b.low !== undefined && b.high !== undefined) return `${f(b.low)} – ${f(b.high)}`;
+	if (b.high !== undefined) return `< ${f(b.high)}`;
+	if (b.low !== undefined) return `> ${f(b.low)}`;
+	return '';
+}
+
 export function fmtBounds(a: Analyte, b: { low?: number; high?: number }, units: Units): string {
-	if (b.low !== undefined && b.high !== undefined) return `${fmtBound(a, b.low, units)} – ${fmtBound(a, b.high, units)}`;
-	if (b.high !== undefined) return `< ${fmtBound(a, b.high, units)}`;
-	if (b.low !== undefined) return `> ${fmtBound(a, b.low, units)}`;
-	return '—';
+	return joinBounds(b, (v) => fmtBound(a, v, units)) || '—';
 }
 
 /** Printed lab range in the printed unit, without the rounding of catalogue bounds */
 export function fmtLabRef(r: Range | undefined): string {
 	if (!r) return '—';
-	const f = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 6, useGrouping: false });
-	const { low, high } = r.printed;
-	const bounds =
-		low !== undefined && high !== undefined ? `${f(low)} – ${f(high)}` : high !== undefined ? `< ${f(high)}` : low !== undefined ? `> ${f(low)}` : '';
+	const bounds = joinBounds(r.printed, (v) => v.toLocaleString(locale(), { maximumFractionDigits: 6, useGrouping: false }));
 	return [bounds, r.note].filter(Boolean).join(' · ') || '—';
 }
 
@@ -97,6 +97,10 @@ export function fmtHrt(time: number, start: number | undefined): string {
 	const abs = Math.abs(mo);
 	return abs >= 12 ? `${sign}${t.years(fmtNum(abs / 12, 1))}` : `${sign}${t.months(Math.round(abs))}`;
 }
+
+/** Sex assigned at birth | profiles on HRT read AMAB or AFAB, never male or female */
+export const sexName = (sex: Sex, therapy: Therapy | undefined): string =>
+	!therapy || therapy === 'none' ? t.profile.sexes[sex] : t.profile.assigned[sex];
 
 export function phaseName(p: ResolvedPhase | undefined, therapy: Therapy): string {
 	if (!p) return '';

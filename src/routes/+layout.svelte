@@ -21,9 +21,10 @@
 	import { bindDesktop, desktop } from '#lib/desktop.js';
 	import { t } from '#lib/i18n/index.js';
 	import { fade, fly, glide, morph, motion, navigate, pop, repaint } from '#lib/motion.svelte.js';
-	import { persistPrefs, prefs } from '#lib/prefs.svelte.js';
-	import { current, db, persistDb, storage } from '#lib/profiles.svelte.js';
-	import { persist, resetProfileFilters, settings, type View } from '#lib/state.svelte.js';
+	import { persistAll } from '#lib/persist.svelte.js';
+	import { prefs } from '#lib/prefs.svelte.js';
+	import { current, db, storage } from '#lib/profiles.svelte.js';
+	import { cycleSetting, resetProfileFilters, settings, type View } from '#lib/state.svelte.js';
 
 	let { children } = $props();
 
@@ -72,7 +73,7 @@
 		// Without session storage every load starts on the landing page
 	}
 
-	// Not landed yet, no consent, or the last own profile deleted: back to the start
+	// Not landed yet, no consent, or the last own profile deleted: back to the start | a first profile may come from an import
 	$effect(() => {
 		if (route === '/welcome') {
 			landed = true;
@@ -83,22 +84,10 @@
 			}
 		}
 		const open = route === '/welcome' || route === '/about' || route === '/changelog';
-		if (!open && (!landed || !db.consent || !current.profile)) goto(resolve('/welcome'), { replace: true });
+		if (!open && (!landed || !db.consent || (!current.profile && route !== '/data/import'))) goto(resolve('/welcome'), { replace: true });
 	});
 
-	// Everything survives reloads, every field read here becomes a dependency
-	$effect(() => {
-		$state.snapshot(settings);
-		persist();
-	});
-	$effect(() => {
-		$state.snapshot(prefs);
-		persistPrefs();
-	});
-	$effect(() => {
-		$state.snapshot(db);
-		persistDb();
-	});
+	persistAll();
 
 	// Date and lab filters of one profile mean nothing for the next
 	let lastProfile: string | null | undefined;
@@ -131,15 +120,11 @@
 		if (busy || el.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
 		const tab = tabs.find((x) => x.key === e.key);
 		if (tab && hasData) show(tab.view);
-		else if (e.key === 'x') settings.xMode = settings.xMode === 'time' ? 'draws' : settings.xMode === 'draws' ? 'points' : 'time';
-		else if (e.key === 'l') settings.yScale = settings.yScale === 'log' ? 'linear' : settings.yScale === 'linear' ? 'auto' : 'log';
-		else if (e.key === 'u') settings.units = settings.units === 'conv' ? 'si' : 'conv';
-		else if (e.key === 'h') settings.xLabel = settings.xLabel === 'date' ? 'hrt' : 'date';
 		else if (e.key === 'd') cycleTheme();
 		else if (e.key === '?') help = !help;
 		else if (e.key === 'Escape' && (help || drawer)) [help, drawer] = [false, false];
 		else if (e.key === 'Escape' && focusId) goto(resolve('/'));
-		else return;
+		else if (!cycleSetting(e.key)) return;
 		e.preventDefault();
 	}
 

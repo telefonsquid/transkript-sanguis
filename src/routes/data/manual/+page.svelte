@@ -3,20 +3,16 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { fmtIso } from '#lib/analysis.js';
+	import { fmtIso, sexName } from '#lib/analysis.js';
 	import AnalytePicker from '#lib/components/AnalytePicker.svelte';
-	import { isIsoDate, unitChoices } from '#lib/data/index.js';
-	import type { Analyte, Draw, Result, Sex } from '#lib/data/types.js';
+	import ResultRowFields from '#lib/components/ResultRowFields.svelte';
+	import { isIsoDate, newDraw } from '#lib/data/index.js';
+	import type { Sex } from '#lib/data/types.js';
 	import { fileKey, putFile } from '#lib/files.js';
 	import { t } from '#lib/i18n/index.js';
 	import { slide } from '#lib/motion.svelte.js';
-	import { addCustom, current, deleteDraw, findCustom, newId, saveDraw } from '#lib/profiles.svelte.js';
-	import { customKey, fromResult, rowProblem, toResult, type EditRow } from '#lib/rows.js';
-
-	interface Row extends EditRow {
-		/** Name of a value that does not exist yet, created on save */
-		custom?: string;
-	}
+	import { current, deleteDraw, newId, saveDraw } from '#lib/profiles.svelte.js';
+	import { fromResult, rowProblem, saveRow, type EditRow, type RowProblem } from '#lib/rows.js';
 
 	const PANELS: Record<keyof typeof t.manual.panels, string[]> = {
 		bloodCount: ['leukocytes', 'erythrocytes', 'hemoglobin', 'hematocrit', 'mcv', 'mch', 'mchc', 'rdw', 'platelets'],
@@ -42,18 +38,13 @@
 	let fasting: 'unknown' | 'yes' | 'no' = $state(editing?.fasting === undefined ? 'unknown' : editing.fasting ? 'yes' : 'no');
 	let notes = $state(editing?.notes?.join('\n') ?? '');
 	let file: File | null = $state(null);
-	let rows: Row[] = $state(editing?.results.map((r) => fromResult(r, current.lookup(r.analyte), newId('row'))) ?? [blank()]);
+	let rows: EditRow[] = $state(editing?.results.map((r) => fromResult(r, current.lookup(r.analyte), newId('row'))) ?? [blank()]);
 	let tried = $state(false);
 	let saving = $state(false);
 
-	function blank(analyte: string | null = null): Row {
+	function blank(analyte: string | null = null): EditRow {
 		const a = analyte ? current.lookup(analyte) : undefined;
 		return { key: newId('row'), analyte, value: '', unit: a?.unit ?? '', low: '', high: '', rangeNote: '', flag: '', note: '' };
-	}
-
-	function unitOptions(a: Analyte, unit: string): string[] {
-		const list = unitChoices(a);
-		return unit && !list.includes(unit) ? [unit, ...list] : list;
 	}
 
 	const labs = $derived([...new Set((profile?.draws ?? []).map((d) => d.lab).filter(Boolean))] as string[]);
@@ -61,27 +52,16 @@
 
 	const filled = $derived(rows.filter((r) => r.analyte || r.custom || r.value.trim()));
 
-	/** A new value of the user's own matches a stored one by name and unit */
-	function identity(row: Row): string | null {
-		if (!row.custom) return row.analyte;
-		return (profile && findCustom(profile, row.custom, row.unit)?.id) || customKey(row.custom, row.unit);
-	}
-
 	/** A value of the user's own needs a unit here, unlike one read from a report */
-	function problem(row: Row): string | undefined {
-		const target = row.custom ? 'custom' : row.analyte ? current.lookup(row.analyte) : undefined;
-		const p =
-			rowProblem(row, target, filled) ??
-			(row.custom && !row.unit.trim() ? 'unit' : undefined) ??
-			(filled.some((r) => r !== row && identity(r) === identity(row)) ? 'duplicate' : undefined);
-		return p && t.manual.errors[p];
+	function problem(row: EditRow): RowProblem | undefined {
+		return rowProblem(row, filled, current.lookup, profile?.custom) ?? (row.custom && !row.unit.trim() ? 'unit' : undefined);
 	}
 
 	const errors = $derived(new Map(filled.map((r) => [r.key, problem(r)])));
 	const dateError = $derived(!isIsoDate(date) ? t.manual.errors.date : undefined);
-	const valid = $derived(!dateError && filled.length > 0 && [...errors.values()].every((e) => !e));
+	const valid = $derived(!dateError && filled.length > 0 && [...errors.values()].every((p) => !p));
 
-	function pick(row: Row, id: string | null, custom?: string) {
+	function pick(row: EditRow, id: string | null, custom?: string) {
 		row.analyte = id;
 		row.custom = custom;
 		const a = id ? current.lookup(id) : undefined;
@@ -114,20 +94,12 @@
 			profile.reports = [...profile.reports.filter((r) => r.id !== report), meta];
 		}
 
-		const results: Result[] = filled.map((row) => {
-			const analyte = row.custom ? addCustom(profile, row.custom, row.unit.trim()).id : row.analyte!;
-			return toResult(row, analyte, current.lookup(analyte)?.unit);
-		});
-
-		const draw: Draw = { id: editing?.id ?? newId('draw'), date, results };
-		if (time) draw.time = time;
-		if (lab.trim()) draw.lab = lab.trim();
-		if (rangesFor) draw.rangesFor = rangesFor;
-		if (fasting !== 'unknown') draw.fasting = fasting === 'yes';
-		const noteLines = notes.split('\n').map((n) => n.trim()).filter(Boolean);
-		if (noteLines.length) draw.notes = noteLines;
-		if (report) draw.report = report;
-
+		const results = filled.map((row) => saveRow(row, profile.custom, current.lookup));
+		const draw = newDraw(
+			editing?.id ?? newId('draw'),
+			{ date, time, lab, rangesFor: rangesFor || undefined, fasting: fasting === 'unknown' ? undefined : fasting === 'yes', notes: notes.split('\n'), report },
+			results
+		);
 		saveDraw(profile, draw);
 		goto(resolve('/data'));
 	}
@@ -139,7 +111,7 @@
 	}
 
 	const field = 'h-9 w-full rounded-md border-line bg-surface px-2.5 text-sm';
-	const cell = 'h-8 w-full rounded-md bg-surface px-2 text-sm';
+	const cell = 'h-8 w-full rounded-md border-line bg-surface px-2 text-sm';
 </script>
 
 <svelte:head><title>{editing ? t.manual.editTitle : t.manual.title} · {t.app.name}</title></svelte:head>
@@ -177,8 +149,8 @@
 			<span class="text-sm font-medium">{t.manual.rangesFor} <span class="font-normal text-ink-3">({t.common.optional})</span></span>
 			<select bind:value={rangesFor} class={[field, !rangesFor && 'empty']}>
 				<option value="">{t.profile.sexes.unset}</option>
-				<option value="female">{t.profile.sexes.female}</option>
-				<option value="male">{t.profile.sexes.male}</option>
+				<option value="female">{sexName('female', current.therapy)}</option>
+				<option value="male">{sexName('male', current.therapy)}</option>
 			</select>
 			<span class="text-xs text-ink-3">{t.manual.rangesForHint}</span>
 		</label>
@@ -219,38 +191,23 @@
 		</div>
 
 		<ul class="divide-y divide-line">
-			{#each rows as row (row.key)}
+			{#each rows as row, i (row.key)}
 				{const a = $derived(row.analyte ? current.lookup(row.analyte) : undefined)}
-				{const err = $derived(errors.get(row.key))}
+				{const p = $derived(errors.get(row.key))}
 				{const show = $derived(tried || !!row.value)}
 				<li transition:slide class="grid gap-2 px-4 py-2 md:grid-cols-[minmax(0,2.2fr)_7rem_8rem_10rem_4rem_minmax(0,1.2fr)_2rem] md:items-start">
 					<AnalytePicker
 						value={row.analyte}
 						custom={row.custom}
 						exclude={rows.filter((r) => r !== row).map((r) => r.analyte ?? '')}
-						invalid={show && err === t.manual.errors.analyte}
+						invalid={show && p === 'analyte'}
 						onpick={(id, custom) => pick(row, id, custom)}
 					/>
-					<input bind:value={row.value} placeholder={t.manual.valueHint} inputmode="decimal" aria-label={t.manual.printedValue} class={['num', cell, show && err === t.manual.errors.value ? 'border-[var(--critical)]' : 'border-line']} />
-					{#if a}
-						<select bind:value={row.unit} aria-label={t.manual.unit} class={[cell, 'pr-6', show && err === t.manual.errors.unit ? 'border-[var(--critical)]' : 'border-line']}>
-							{#each unitOptions(a, row.unit) as u (u)}<option value={u}>{u}</option>{/each}
-						</select>
-					{:else}
-						<input bind:value={row.unit} placeholder={t.manual.customUnit} aria-label={t.manual.unit} class={[cell, show && err === t.manual.errors.unit ? 'border-[var(--critical)]' : 'border-line']} />
-					{/if}
-					<div class="grid gap-1" title={t.manual.rangeHelp}>
-						<div class="flex items-center gap-1">
-							<input bind:value={row.low} placeholder={t.manual.low} inputmode="decimal" aria-label={t.manual.low} class={['num', cell, show && err === t.manual.errors.range ? 'border-[var(--critical)]' : 'border-line']} />
-							<span class="text-ink-3">–</span>
-							<input bind:value={row.high} placeholder={t.manual.high} inputmode="decimal" aria-label={t.manual.high} class={['num', cell, show && err === t.manual.errors.range ? 'border-[var(--critical)]' : 'border-line']} />
-						</div>
-						{#if row.rangeNote}<input bind:value={row.rangeNote} aria-label={t.manual.note} class="h-6 w-full rounded border-line bg-surface px-1.5 text-[11px] text-ink-2" />{/if}
-					</div>
-					<input bind:value={row.flag} maxlength="4" aria-label={t.manual.flag} class={['border-line', cell]} />
-					<input bind:value={row.note} aria-label={t.manual.note} class={['border-line', cell]} />
+					<ResultRowFields bind:row={rows[i]} analyte={a} problem={show ? p : undefined} />
+					<input bind:value={row.flag} maxlength="4" aria-label={t.manual.flag} class={cell} />
+					<input bind:value={row.note} aria-label={t.manual.note} class={cell} />
 					<button type="button" onclick={() => (rows = rows.filter((r) => r !== row))} aria-label={t.common.remove} class="h-8 rounded-md text-ink-3 hover:bg-hover hover:text-ink">×</button>
-					{#if show && err}<p transition:slide={{ duration: 160 }} class="text-xs text-[var(--critical)] md:col-span-7">{err}</p>{/if}
+					{#if show && p}<p transition:slide={{ duration: 160 }} class="text-xs text-[var(--critical)] md:col-span-7">{t.manual.errors[p]}</p>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -261,7 +218,7 @@
 	</section>
 
 	<div class="flex items-center gap-3">
-		<button type="submit" disabled={saving} class="rounded-md bg-ink px-4 py-2 text-sm font-medium text-surface hover:opacity-90 disabled:opacity-50">{t.manual.saveDraw}</button>
+		<button type="submit" disabled={saving} class="btn-primary">{t.manual.saveDraw}</button>
 		{#if tried && !filled.length}<span class="text-xs text-[var(--critical)]">{t.manual.errors.empty}</span>{/if}
 	</div>
 </form>

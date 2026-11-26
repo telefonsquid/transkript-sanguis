@@ -178,7 +178,7 @@ function cityEgfr(profile: Profile): Profile {
 	return profile;
 }
 
-export function demoFeminizing(): Profile {
+function demoFeminizing(): Profile {
 	const m = 'male';
 	const f = 'female';
 	return cityEgfr({
@@ -304,7 +304,7 @@ export function demoFeminizing(): Profile {
 					transferrin: '284',
 					weight: '76.1'
 				},
-				{ time: '08:50', notes: ['The lab now prints female ranges.'] }
+				{ time: '08:50', notes: ['The lab now prints AFAB ranges.'] }
 			),
 			draw(
 				'd4',
@@ -469,7 +469,7 @@ export function demoFeminizing(): Profile {
 	});
 }
 
-export function demoMasculinizing(): Profile {
+function demoMasculinizing(): Profile {
 	const f = 'female';
 	const m = 'male';
 	return cityEgfr({
@@ -585,7 +585,7 @@ export function demoMasculinizing(): Profile {
 					ferritin: '28',
 					weight: '64.8'
 				},
-				{ time: '10:15', notes: ['The clinic prints male ranges. Last draw on gel.'] }
+				{ time: '10:15', notes: ['The clinic prints AMAB ranges. Last draw on gel.'] }
 			),
 			draw(
 				'd4',
@@ -694,7 +694,7 @@ export function demoMasculinizing(): Profile {
 }
 
 /** Cis woman with iron deficiency and Hashimoto's thyroiditis */
-export function demoCisWoman(): Profile {
+function demoCisWoman(): Profile {
 	const f = 'female';
 	return cityEgfr({
 		id: 'demo-cis-f',
@@ -926,7 +926,7 @@ export function demoCisWoman(): Profile {
 }
 
 /** Cis man with high LDL and prediabetes */
-export function demoCisMan(): Profile {
+function demoCisMan(): Profile {
 	const m = 'male';
 	return cityEgfr({
 		id: 'demo-cis-m',
@@ -1128,7 +1128,8 @@ export function demoCisMan(): Profile {
 
 export const demoProfiles = (): Profile[] => [demoCisWoman(), demoCisMan(), demoFeminizing(), demoMasculinizing()];
 
-export const DEMO_IDS = ['demo-cis-f', 'demo-cis-m', 'demo-fem', 'demo-masc'];
+/** In the order every demo list shows them */
+export const DEMO_IDS = demoProfiles().map((p) => p.id);
 
 /** Raise when the demo data changes, stored copies are then replaced */
-export const DEMO_VERSION = 4;
+export const DEMO_VERSION = 5;

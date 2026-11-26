@@ -65,7 +65,7 @@ export function runChecks(profile: Profile | null, measurements: Measurement[]):
 		const crea = val('creatinine');
 		const age = ageAt(profile.birth, draw.date);
 		const egfr = v.get('egfr');
-		if (crea && age !== undefined && egfr && !egfr.censor) {
+		if (crea && age !== undefined && egfr) {
 			const sexes = draw.rangesFor ? [draw.rangesFor] : (['female', 'male'] as const);
 			const options = sexes.map((s) => f.ckdEpi2009(crea, age, s));
 			const best = options.reduce((a, b) => (Math.abs(b - egfr.value) < Math.abs(a - egfr.value) ? b : a));

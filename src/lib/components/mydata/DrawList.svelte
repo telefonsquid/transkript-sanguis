@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { fmtDay } from '../../analysis';
+	import { fmtDay, sexName } from '../../analysis';
 	import { groupBy, toTime } from '../../data';
 	import type { Draw, Measurement, Profile } from '../../data/types';
 	import { deleteFile, fileKey, openFile, putFile } from '../../files';
@@ -81,7 +81,7 @@
 						<div class="min-w-0">
 							<div class="truncate">
 								<span class={d.lab ? 'font-medium text-ink' : 'text-ink-3'}>{d.lab || t.common.noLab}</span>
-								{#if d.rangesFor}<span class="text-xs text-ink-3"> · {t.data.rangesFor(t.profile.sexes[d.rangesFor])}</span>{/if}
+								{#if d.rangesFor}<span class="text-xs text-ink-3"> · {t.data.rangesFor(sexName(d.rangesFor, current.therapy))}</span>{/if}
 							</div>
 							{#if phase || d.notes?.length}
 								<div class="mt-0.5 flex min-w-0 items-center gap-2 text-xs">

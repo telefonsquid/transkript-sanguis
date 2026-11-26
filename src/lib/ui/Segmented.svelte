@@ -12,9 +12,16 @@
 		value: T;
 		label?: string;
 		size?: 'sm' | 'md';
+		/** Called on a pick, for values that need more than a plain assignment */
+		onchange?: (value: T) => void;
 	}
 
-	let { options, value = $bindable(), label, size = 'md' }: Props = $props();
+	let { options, value = $bindable(), label, size = 'md', onchange }: Props = $props();
+
+	function pick(v: T) {
+		value = v;
+		onchange?.(v);
+	}
 </script>
 
 <div class="inline-flex items-center gap-1.5">
@@ -27,7 +34,7 @@
 				role="radio"
 				aria-checked={value === o.value}
 				title={o.title}
-				onclick={() => (value = o.value)}
+				onclick={() => pick(o.value)}
 				class={[
 					'relative rounded-[5px] font-medium whitespace-nowrap transition-colors',
 					size === 'sm' ? 'px-1.5 text-[11px]' : 'px-2 text-xs',

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
-	import { fmtValue, position, unitOf } from '../analysis';
+	import { fmtValue, unitOf } from '../analysis';
 	import Chart from '../chart/Chart.svelte';
 	import type { ChartSeries } from '../chart/types';
-	import { groups } from '../data';
+	import { compareSets, groups, normalize } from '../data';
 	import { altNameOf, nameOf, t, tx } from '../i18n';
 	import { fade, flip, pop } from '../motion.svelte';
 	import { current, lookup } from '../profiles.svelte';
@@ -15,14 +15,8 @@
 	const MAX = 8;
 
 	const quick = $derived(
-		[
-			{ id: 'hormones', ids: current.therapy === 'masculinizing' ? ['testosterone', 'free-t-calc', 'shbg', 'estradiol'] : ['estradiol', 'testosterone', 'shbg', 'prolactin'] },
-			{ id: 'red', ids: ['hemoglobin', 'hematocrit', 'erythrocytes'] },
-			{ id: 'liver', ids: ['alt', 'ast', 'ggt', 'alp'] },
-			{ id: 'lipids', ids: ['cholesterol', 'hdl', 'ldl', 'triglycerides'] },
-			{ id: 'kidney', ids: ['creatinine', 'egfr-f', 'egfr-m', 'cystatin-c'] }
-		]
-			.map((q) => ({ ...q, label: t.compare.quickSets[q.id as keyof typeof t.compare.quickSets], ids: q.ids.filter((id) => filtered.byAnalyte.has(id)) }))
+		compareSets(current.therapy)
+			.map((q) => ({ id: q.id, label: t.compare.quickSets[q.id], ids: q.analytes.filter((id) => filtered.byAnalyte.has(id)) }))
 			.filter((q) => q.ids.length)
 	);
 
@@ -69,25 +63,20 @@
 			.map((id) => {
 				const a = lookup(id)!;
 				const raw = seriesFor(id, color(id));
-				const vals = raw.points.map((p) => p.m.value);
-				const first = vals[0];
-				const mean = vals.reduce((s, v) => s + v, 0) / (vals.length || 1);
-				const sd = Math.sqrt(vals.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, vals.length - 1));
-
-				const points = raw.points.flatMap((p) => {
-					let v: number | undefined;
-					if (settings.compareMode === 'range') {
-						const pos = position(p.m.value, judge(p.m).bounds);
-						v = pos === undefined ? undefined : pos * 100;
-					} else if (settings.compareMode === 'index') v = first ? (p.m.value / first) * 100 : undefined;
-					else v = sd > 0 ? (p.m.value - mean) / sd : undefined;
-					return v === undefined || !Number.isFinite(v) ? [] : [{ ...p, v, status: judge(p.m).status }];
+				const vs = normalize(
+					raw.points.map((p) => p.m.value),
+					settings.compareMode,
+					raw.points.map((p) => judge(p.m).bounds)
+				);
+				const points = raw.points.flatMap((p, i) => {
+					const v = vs[i];
+					return v === undefined ? [] : [{ ...p, v, status: judge(p.m).status }];
 				});
 				return { ...raw, name: nameOf(a), points };
 			})
 	);
 
-	const dropped = $derived(settings.compare.filter((id) => (filtered.byAnalyte.get(id)?.length ?? 0) > 0 && !normalized.find((s) => s.id === id)?.points.length));
+	const dropped = $derived(settings.compare.filter((id) => filtered.count(id) > 0 &&!normalized.find((s) => s.id === id)?.points.length));
 
 	const modeText = $derived(
 		settings.compareMode === 'range' ? t.compare.modeText.range(t.basis[settings.basis]) : t.compare.modeText[settings.compareMode]
@@ -100,7 +89,7 @@
 		return curated.length ? curated : bands.filter((b) => b.id === 'lab').map((b) => ({ ...b, filled: true }));
 	}
 
-	const available = $derived(current.analytes.filter((a) => !settings.compare.includes(a.id) && (filtered.byAnalyte.get(a.id)?.length ?? 0) > 0));
+	const available = $derived(current.analytes.filter((a) => !settings.compare.includes(a.id) && filtered.count(a.id) > 0));
 </script>
 
 <div class="space-y-4 p-4">

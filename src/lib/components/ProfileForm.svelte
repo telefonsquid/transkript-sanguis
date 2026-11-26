@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { sexName } from '../analysis';
 	import type { Sex, Therapy } from '../data/types';
 	import { t } from '../i18n';
 	import type { NewProfile } from '../profiles.svelte';
@@ -84,9 +85,9 @@
 		<div class="grid gap-1">
 			<label for="{uid}-sex" class="text-sm font-medium">{t.profile.sex}</label>
 			<select id="{uid}-sex" bind:value={sex} class={[input, !sex && !impliedSex && 'empty']} aria-describedby="{uid}-sex-hint">
-				<option value="">{impliedSex ? `${t.profile.sexes[impliedSex]} (${t.profile.therapyShort[therapy]})` : t.profile.sexes.unset}</option>
-				<option value="female">{t.profile.sexes.female}</option>
-				<option value="male">{t.profile.sexes.male}</option>
+				<option value="">{impliedSex ? `${sexName(impliedSex, therapy)} (${t.profile.therapyShort[therapy]})` : t.profile.sexes.unset}</option>
+				<option value="female">{sexName('female', therapy)}</option>
+				<option value="male">{sexName('male', therapy)}</option>
 			</select>
 			<span id="{uid}-sex-hint" class="text-xs text-ink-3">{t.profile.sexHint}</span>
 		</div>
@@ -96,7 +97,7 @@
 				<label for="{uid}-hrt" class="text-sm font-medium">{t.profile.hrtStart} <span class="font-normal text-ink-3">({t.common.optional})</span></label>
 				<input id="{uid}-hrt" type="date" bind:value={hrtStart} class={[input, !hrtStart && 'empty']} />
 				<label class="flex items-center gap-2 text-xs text-ink-2">
-					<input type="checkbox" bind:checked={hrtStartApprox} class="rounded border-line-strong" />
+					<input type="checkbox" bind:checked={hrtStartApprox} class="rounded" />
 					{t.profile.approx}
 				</label>
 				<span class="text-xs text-ink-3">{t.profile.hrtStartHint}</span>
@@ -117,7 +118,7 @@
 	</div>
 
 	<div class="flex gap-2">
-		<button type="submit" class="rounded-md bg-ink px-4 py-2 text-sm font-medium text-surface hover:opacity-90">{submitLabel}</button>
+		<button type="submit" class="btn-primary">{submitLabel}</button>
 		{#if oncancel}
 			<button type="button" onclick={oncancel} class="rounded-md border border-line px-4 py-2 text-sm hover:bg-hover">{t.common.cancel}</button>
 		{/if}

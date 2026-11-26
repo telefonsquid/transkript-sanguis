@@ -5,7 +5,7 @@
 	import { t } from '../i18n';
 	import { current } from '../profiles.svelte';
 	import { hover } from '../chart/hover.svelte';
-	import { settings } from '../state.svelte';
+	import { applyDatePreset, settings } from '../state.svelte';
 	import { hrtLabel } from '../view.svelte';
 
 	let width = $state(0);
@@ -81,12 +81,6 @@
 		dragging = false;
 	}
 
-	function clear() {
-		settings.from = null;
-		settings.to = null;
-		settings.datePreset = 'all';
-	}
-
 	const GLYPHS = ['●', '◆', '■', '▲'];
 
 	/** Marker shape per lab, so draws from different labs tell apart without colour */
@@ -114,7 +108,7 @@
 				onpointerdown={(e) => down(e, 'new')}
 				onpointermove={move}
 				onpointerup={up}
-				ondblclick={clear}
+				ondblclick={() => applyDatePreset('all')}
 			/>
 
 			{#each segments as s (s.p.id)}
@@ -186,7 +180,7 @@
 </div>
 
 {#snippet brush(a: number, b: number)}
-	<rect x={a} y={2} width={Math.max(2, b - a)} height={height - m.bottom - 2} fill="var(--ref-target)" opacity="0.12" class={['cursor-grab', !dragging && 'glide']} role="presentation" onpointerdown={(e) => down(e, 'move')} onpointermove={move} onpointerup={up} ondblclick={clear} />
+	<rect x={a} y={2} width={Math.max(2, b - a)} height={height - m.bottom - 2} fill="var(--ref-target)" opacity="0.12" class={['cursor-grab', !dragging && 'glide']} role="presentation" onpointerdown={(e) => down(e, 'move')} onpointermove={move} onpointerup={up} ondblclick={() => applyDatePreset('all')} />
 	<rect x={a - 3} y={2} width="6" height={height - m.bottom - 2} fill="transparent" class="cursor-ew-resize" role="presentation" onpointerdown={(e) => down(e, 'left')} onpointermove={move} onpointerup={up} />
 	<rect x={b - 3} y={2} width="6" height={height - m.bottom - 2} fill="transparent" class="cursor-ew-resize" role="presentation" onpointerdown={(e) => down(e, 'right')} onpointermove={move} onpointerup={up} />
 	<rect x={a - 1} y={2} width="2" height={height - m.bottom - 2} fill="var(--ref-target)" class={['pointer-events-none', !dragging && 'glide']} />

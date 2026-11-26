@@ -54,7 +54,7 @@
 	{/if}
 	<div class="flex flex-wrap items-center gap-3">
 		{#if paste}
-			<button type="button" onclick={() => check(text)} disabled={!text.trim()} class="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-surface hover:opacity-90 disabled:opacity-40">{t.agent.check}</button>
+			<button type="button" onclick={() => check(text)} disabled={!text.trim()} class="btn-primary px-3 py-1.5">{t.agent.check}</button>
 			<span class="text-xs text-ink-3">{t.agent.dropFile}</span>
 		{/if}
 		<input type="file" accept="application/json,.json,.txt,.md" onchange={(e) => readFile(e.currentTarget.files?.[0])} class="text-xs file:mr-2 file:rounded-md file:border file:border-line file:bg-surface-2 file:px-2 file:py-1 file:text-xs" />

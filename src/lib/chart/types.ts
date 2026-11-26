@@ -1,4 +1,4 @@
-import type { Kind, Status } from '../data/judge';
+import type { Kind, Status } from '../data';
 import type { Measurement } from '../data/types';
 
 export type XMode = 'time' | 'draws' | 'points';

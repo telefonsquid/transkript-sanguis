@@ -133,7 +133,7 @@ export function unitConflicts(a: Analyte): string[] {
 }
 
 /** Whether a value without any unit can only mean the canonical one, like a percentage or a ratio */
-export function unitless(a: Analyte): boolean {
+function unitless(a: Analyte): boolean {
 	return !parse(cleanUnit(a.unit));
 }
 

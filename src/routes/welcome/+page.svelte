@@ -87,8 +87,9 @@
 					<button type="button" onclick={() => start(() => (step = 'profile'))} class={quiet}>{t.profile.new}</button>
 				</div>
 			{:else}
-				<div class="grid w-full grid-cols-2 gap-3">
+				<div class="grid w-full gap-3 sm:w-lg sm:grid-cols-3">
 					<button type="button" onclick={() => start(() => (step = 'demo'))} class={[quiet, 'h-11 text-base']}>{t.welcome.demo}</button>
+					<button type="button" onclick={() => start(() => goto(resolve('/data/import')))} class={[quiet, 'h-11 text-base']}>{t.welcome.import}</button>
 					<button type="button" onclick={() => start(() => (step = 'profile'))} class="h-11 rounded-lg bg-ink px-4 text-base font-semibold text-surface transition-opacity hover:opacity-90">
 						{t.welcome.create}
 					</button>

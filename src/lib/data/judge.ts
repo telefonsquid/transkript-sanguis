@@ -66,7 +66,7 @@ export function primaryRef(a: Analyte, s: Subject): Reference | undefined {
  * Reference used when no default exists, a cohort on the same therapy first. Sex specific ranges
  * never qualify on HRT, a suppressed LH judged against cis men would read as a false "low".
  */
-export function fallbackRef(a: Analyte, s: Subject): Reference | undefined {
+function fallbackRef(a: Analyte, s: Subject): Reference | undefined {
 	const refs = refsFor(a, s).filter((r) => r.low !== undefined || r.high !== undefined);
 	const kinds: RefKind[] = ['trans', 'adult', 'clinical', 'target'];
 	for (const kind of kinds) {
@@ -126,4 +126,26 @@ export function position(v: number, b: Bounds | undefined): number | undefined {
 	const high = b.high ?? (b.low !== undefined ? b.low * 2 : undefined);
 	if (high === undefined || high === low) return undefined;
 	return (v - low) / (high - low);
+}
+
+export type CompareMode = 'range' | 'index' | 'z';
+
+/**
+ * Values brought to a common scale so different units share one axis: percent of the judged range,
+ * percent of the first value, or standard deviations from the series mean | undefined where a value has no place
+ */
+export function normalize(values: number[], mode: CompareMode, bounds: (Bounds | undefined)[]): (number | undefined)[] {
+	const n = values.length;
+	const mean = values.reduce((s, v) => s + v, 0) / (n || 1);
+	const sd = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, n - 1));
+
+	return values.map((v, i) => {
+		let out: number | undefined;
+		if (mode === 'range') {
+			const pos = position(v, bounds[i]);
+			out = pos === undefined ? undefined : pos * 100;
+		} else if (mode === 'index') out = values[0] ? (v / values[0]) * 100 : undefined;
+		else out = sd > 0 ? (v - mean) / sd : undefined;
+		return out !== undefined && Number.isFinite(out) ? out : undefined;
+	});
 }

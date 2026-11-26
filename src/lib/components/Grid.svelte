@@ -5,7 +5,7 @@
 	import { t, tx } from '../i18n';
 	import { fade, flip } from '../motion.svelte';
 	import { current } from '../profiles.svelte';
-	import { filtered, resetProfileFilters, settings } from '../state.svelte';
+	import { clearFilters, filtered, settings } from '../state.svelte';
 	import Card from './Card.svelte';
 
 	const size = $derived({ s: { col: 230, h: 96 }, m: { col: 290, h: 124 }, l: { col: 400, h: 180 } }[settings.cardSize]);
@@ -22,22 +22,13 @@
 		}
 		return out;
 	});
-
-	function clearFilters() {
-		resetProfileFilters();
-		settings.selection = null;
-		settings.preset = null;
-		settings.search = '';
-		settings.onlyOut = false;
-		settings.minPoints = 1;
-	}
 </script>
 
 <div class="p-4">
 	{#if !current.built.measurements.length}
 		<div class="rounded-lg border border-dashed border-line-strong p-10 text-center text-sm text-ink-2">
 			<p class="mb-4">{t.grid.noData}</p>
-			<a href={resolve('/data')} class="inline-block rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-surface hover:opacity-90">{t.grid.addFirst}</a>
+			<a href={resolve('/data')} class="btn-primary inline-block px-3 py-1.5">{t.grid.addFirst}</a>
 		</div>
 	{:else if !filtered.visible.length}
 		<div class="rounded-lg border border-dashed border-line-strong p-10 text-center text-sm text-ink-2">

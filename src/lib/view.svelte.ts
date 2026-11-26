@@ -1,4 +1,5 @@
-import { basisRef, fmtHrt, fmtValue, phaseName, refsFor, unitOf, type Units } from './analysis';
+import { fmtHrt, phaseName, unitOf } from './analysis';
+import { basisRef, refsFor } from './data';
 import type { ChartBand, ChartSeries } from './chart/types';
 import type { Measurement } from './data/types';
 import { nameOf } from './i18n';
@@ -13,11 +14,16 @@ import { filtered, settings } from './state.svelte';
 
 export const judge = (m: Measurement) => filtered.judge(m);
 
-export const fmtMeasured = (m: Measurement, units: Units = settings.units) => fmtValue(lookup(m.analyte), m, units);
-
 export const phaseLabel = (id: string) => phaseName(current.phase(id), current.therapy);
 
 export const hrtLabel = (time: number) => fmtHrt(time, current.hrtStart);
+
+/** Time on HRT, or the baseline name before it | empty on profiles without HRT */
+export function hrtText(time: number): string {
+	const start = current.hrtStart;
+	if (start === undefined) return '';
+	return time < start ? phaseLabel('baseline') : hrtLabel(time);
+}
 
 export function seriesFor(id: string, color = 'var(--line)'): ChartSeries {
 	const a = lookup(id)!;

@@ -10,6 +10,7 @@
 	import { download } from '../io';
 	import { filtered, settings } from '../state.svelte';
 	import { judge, phaseLabel } from '../view.svelte';
+	import StatusMark from '../ui/StatusMark.svelte';
 
 	type Key = 'date' | 'analyte' | 'group' | 'value' | 'status' | 'lab' | 'phase';
 
@@ -156,7 +157,7 @@
 						<td class="px-2.5 py-1.5 text-right font-semibold whitespace-nowrap text-ink">{fmtValue(a, m, settings.units)}</td>
 						<td class="px-2.5 py-1.5 whitespace-nowrap text-ink-3">{unitOf(a, settings.units)}</td>
 						<td class="px-2.5 py-1.5 whitespace-nowrap">
-							{#if status === 'high' || status === 'low'}<span style:color="var(--{status})">{status === 'high' ? '▲' : '▼'} {t.status[status]}</span>{:else if status === 'in'}<span class="text-ink-3">{t.status.in}</span>{/if}
+							<StatusMark {status} label />
 						</td>
 						<td class={['px-2.5 py-1.5 whitespace-nowrap', b ? 'text-ink-2' : 'text-ink-3']}>{b ? `${boundsLabel(b)} ${fmtBounds(a, b, settings.units)}` : '—'}</td>
 						<td class={['px-2.5 py-1.5 whitespace-nowrap', m.labRef ? 'text-ink-2' : 'text-ink-3']}>

@@ -1,10 +1,12 @@
-import { acceptUnit, parseNum, parseValue, unitFactor } from './data';
-import type { Analyte, Result } from './data/types';
+import { acceptUnit, customKey, ensureCustom, findCustom, parseNum, parseValue, unitFactor } from './data';
+import type { Analyte, CustomAnalyte, Result } from './data/types';
 
 /** One result as typed into manual entry or the import preview, every field a string until saved */
 export interface EditRow {
 	key: string;
 	analyte: string | null;
+	/** Name of a value of the user's own, created on save when it does not exist yet */
+	custom?: string;
 	value: string;
 	/** A unit the app accepts for the analyte, free text for a value of the user's own */
 	unit: string;
@@ -21,27 +23,34 @@ export interface EditRow {
 
 export type RowProblem = 'value' | 'range' | 'unit' | 'confirm' | 'analyte' | 'duplicate';
 
-/** Values of the user's own count as the same when name and unit match */
-export const customKey = (name: string, unit: string) => `custom:${name.trim().toLowerCase()}|${unit.trim()}`;
+type Lookup = (id: string) => Analyte | undefined;
 
 /** Bounds that are not numbers, or a lower bound above the upper one */
-export function rangeProblem(low: string, high: string): boolean {
+function rangeProblem(low: string, high: string): boolean {
 	const [l, h] = [parseNum(low.trim()), parseNum(high.trim())];
 	if ((low.trim() && l === undefined) || (high.trim() && h === undefined)) return true;
 	return l !== undefined && h !== undefined && l > h;
 }
 
+/** What a row stands for | a new value of the user's own is the stored one with the same name and unit */
+function identity(row: EditRow, own: CustomAnalyte[]): string | null {
+	if (!row.custom) return row.analyte;
+	return findCustom(own, row.custom, row.unit)?.id ?? customKey(row.custom, row.unit);
+}
+
 /**
- * First problem that blocks saving a row. `target` is the catalogue value, `custom` for one the
- * user creates, undefined while none is picked. `siblings` are the other rows of the same draw.
+ * First problem that blocks saving a row. `siblings` are the other rows of the same draw,
+ * `own` the values of the user's own already stored.
  */
-export function rowProblem(row: EditRow, target: Analyte | 'custom' | undefined, siblings: EditRow[]): RowProblem | undefined {
+export function rowProblem(row: EditRow, siblings: EditRow[], lookup: Lookup, own: CustomAnalyte[] = []): RowProblem | undefined {
+	const target = row.custom ? 'custom' : row.analyte ? lookup(row.analyte) : undefined;
 	if (!target) return 'analyte';
 	if (!parseValue(row.value)) return 'value';
 	if (rangeProblem(row.low, row.high)) return 'range';
-	if (target === 'custom') return undefined;
-	if (!row.unit.trim() || unitFactor(target, row.unit.trim()) === undefined) return 'unit';
-	if (siblings.some((r) => r !== row && r.analyte === row.analyte)) return 'duplicate';
+	if (target !== 'custom' && (!row.unit.trim() || unitFactor(target, row.unit.trim()) === undefined)) return 'unit';
+
+	const id = identity(row, own);
+	if (siblings.some((r) => r !== row && identity(r, own) === id)) return 'duplicate';
 	return undefined;
 }
 
@@ -60,6 +69,13 @@ export function toResult(row: EditRow, analyte: string, canonical?: string): Res
 		if (v) r[k] = v;
 	}
 	return r;
+}
+
+/** Like `toResult`, a value of the user's own missing from `own` is added to it */
+export function saveRow(row: EditRow, own: CustomAnalyte[], lookup: Lookup): Result {
+	if (!row.custom) return toResult(row, row.analyte!, lookup(row.analyte!)?.unit);
+	const c = ensureCustom(own, { name: row.custom, unit: row.unit });
+	return toResult(row, c.id, c.unit);
 }
 
 /** A stored result without a unit is in the canonical one */

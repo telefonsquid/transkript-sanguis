@@ -1,6 +1,6 @@
 import { SLUG } from './app';
-import { ageAt, analyteById, analytes as catalogue, buildProfile, customToAnalyte, nowIso, parseRange, todayIso, toTime, type Built, type Subject } from './data';
-import type { Analyte, CustomAnalyte, Draw, Phase, Profile, Result, Sex, Therapy } from './data/types';
+import { ageAt, analyteById, analytes as catalogue, buildProfile, byDate, customToAnalyte, mergeProfile, nowIso, parseRange, todayIso, toTime, type Built, type Picked, type SharedProfile, type Subject } from './data';
+import type { Analyte, Draw, Phase, Profile, Result, Sex, Therapy } from './data/types';
 import { DEMO_IDS, DEMO_VERSION, demoProfiles } from './demo';
 import { deleteProfileFiles } from './files';
 import { both } from './i18n';
@@ -110,10 +110,6 @@ export function createProfile(input: NewProfile): Profile {
 	return profile;
 }
 
-export function addProfile(p: Profile) {
-	db.profiles.push(normalizeProfile(p));
-}
-
 export function profileById(id: string | null | undefined): Profile | undefined {
 	return db.profiles.find((p) => p.id === id);
 }
@@ -165,32 +161,33 @@ export function saveDraw(profile: Profile, draw: Draw) {
 	const i = profile.draws.findIndex((d) => d.id === draw.id);
 	if (i >= 0) profile.draws[i] = draw;
 	else profile.draws.push(draw);
-	profile.draws.sort((a, b) => `${a.date}${a.time ?? ''}`.localeCompare(`${b.date}${b.time ?? ''}`));
+	profile.draws.sort(byDate);
 }
 
 export function deleteDraw(profile: Profile, drawId: string) {
 	profile.draws = profile.draws.filter((d) => d.id !== drawId);
 }
 
-export function findCustom(profile: Profile, name: string, unit: string): CustomAnalyte | undefined {
-	return profile.custom.find((c) => c.name.toLowerCase() === name.trim().toLowerCase() && c.unit === unit.trim());
-}
+/**
+ * Takes the picked parts of an exported profile in. `into` is an own profile to add to, or 'replace'
+ * for a fresh copy in place of the stored one with the same id.
+ */
+export async function importProfile(incoming: SharedProfile, picked: Picked, pdfs: Set<string>, into: Profile | 'new' | 'replace'): Promise<Profile> {
+	if (typeof into === 'object') {
+		const merged = normalizeProfile(mergeProfile($state.snapshot(into) as Profile, incoming, picked, pdfs));
+		db.profiles[db.profiles.findIndex((p) => p.id === into.id)] = merged;
+		return merged;
+	}
 
-/** Creates a value the catalogue lacks, or reuses one with the same name and unit */
-export function addCustom(profile: Profile, name: string, unit: string): CustomAnalyte {
-	const same = findCustom(profile, name, unit);
-	if (same) return same;
-	const slug = name
-		.toLowerCase()
-		.normalize('NFKD')
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-|-$/g, '');
-	const base = `x-${slug || 'value'}`;
-	let id = base;
-	for (let n = 2; profile.custom.some((c) => c.id === id); n++) id = `${base}-${n}`;
-	const custom = { id, name: name.trim(), unit: unit.trim() };
-	profile.custom.push(custom);
-	return custom;
+	if (into === 'replace') {
+		db.profiles = db.profiles.filter((p) => p.id !== incoming.id);
+		await deleteFiles(incoming.id);
+	}
+	const id = profileById(incoming.id) ? newId('profile') : incoming.id;
+	const base = normalizeProfile({ id, name: incoming.name, created: incoming.created });
+	const merged = normalizeProfile(mergeProfile(base, incoming, picked, pdfs));
+	db.profiles.push(merged);
+	return merged;
 }
 
 /** Everything derived from the active profile */
